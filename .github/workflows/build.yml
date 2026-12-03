@@ -1,0 +1,42 @@
+name: Build Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout files
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Create and Configure App
+        run: |
+          flutter create --org com.baba --project-name baba_tv_remote app
+          cd app
+          flutter pub add flutter_adb shared_preferences multicast_dns pointycastle
+          cp ../main.dart lib/main.dart
+          python3 -c 'p="android/app/src/main/AndroidManifest.xml"; s=open(p,encoding="utf-8").read(); perms="<uses-permission android:name=\"android.permission.INTERNET\"/><uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/><uses-permission android:name=\"android.permission.CHANGE_WIFI_MULTICAST_STATE\"/>\n"; s=s.replace("<application",perms+"<application",1).replace("android:label=\"baba_tv_remote\"","android:label=\"ريموت التلفاز\"",1); open(p,"w",encoding="utf-8").write(s)'
+
+      - name: Build APK
+        run: |
+          cd app
+          flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RemoteTV-APK
+          path: app/build/app/outputs/flutter-apk/app-release.apk
